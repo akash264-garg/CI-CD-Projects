@@ -1,0 +1,52 @@
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_REPO = 'akashgarg264/sample-node-app'
+        DOCKERHUB_CREDS = 'dockerhub-credentials'
+        IMAGE_TAG = "${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout Code') {
+            steps {
+                // Checkout code from your GitHub repository
+                git branch: 'main', url: 'https://github.com/akash264-garg/JenkinsDocker.git'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    // Build the Docker image using the Dockerfile in the repository
+                    def app = docker.build("${DOCKERHUB_REPO}:${IMAGE_TAG}")
+                }
+            }
+        }
+
+        stage('Push Docker Image to Docker Hub') {
+            steps {
+                script {
+                    docker.withRegistry('https://index.docker.io/v1/', "${DOCKERHUB_CREDS}") {
+                        app.push()
+                        app.push('latest')
+                    }
+                }
+            }
+        }
+
+        stage('Deploy Docker Container on Jenkins Master') {
+            steps {
+                script {
+                  
+                    sh '''
+                    docker pull ${DOCKERHUB_REPO}:${IMAGE_TAG}
+                    docker stop sample-node-app || true
+                    docker rm sample-node-app || true
+                    docker run -d --name sample-node-app -p 3000:3000 discoverdevops/sample-node-app:latest
+                    '''
+                }
+            }
+        }
+    }
+}
